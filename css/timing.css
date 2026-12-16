@@ -1,0 +1,6 @@
+/* 划手节奏切换（js/ui/timing.js） */
+.timing { display: flex; flex-direction: column; gap: 8px; }
+.timing[hidden] { display: none; }
+.timing-head { display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+.timing-seg { grid-template-columns: repeat(3, 1fr); }
+.timing-note { margin: 0; font-size: 12px; line-height: 1.5; color: var(--text-2); }

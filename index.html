@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>游泳动作拆解 · Swimming Coach</title>
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/timing.css">
+<link rel="stylesheet" href="css/theme.css">
+<script>try{if(localStorage.getItem('swimcoach.theme')==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}</script>
+</head>
+<body>
+<div class="app">
+
+  <header class="topbar">
+    <div class="brand"><span class="brand-dot"></span>游泳动作拆解</div>
+    <nav class="stroke-tabs" id="strokeTabs" aria-label="泳姿"></nav>
+    <button class="settings-btn" id="settingsBtn" aria-label="设置" title="设置" aria-expanded="false" aria-controls="settingsPanel">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    </button>
+    <div class="settings-panel" id="settingsPanel" role="dialog" aria-label="设置" hidden>
+      <h2>设置</h2>
+      <div class="settings-section">外观</div>
+      <div class="settings-row">
+        <span id="themeLabel">模式</span>
+        <div class="theme-seg" id="themeSeg" role="radiogroup" aria-labelledby="themeLabel">
+          <button role="radio" data-theme="dark" aria-checked="true">🌙 黑夜</button>
+          <button role="radio" data-theme="light" aria-checked="false">☀ 白天</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="layout">
+
+    <!-- 常见错误栏 -->
+    <aside class="errors card" aria-label="常见错误">
+      <div class="errors-head"><span class="eyebrow">常见错误</span></div>
+      <div class="err-list" id="errorList"></div>
+    </aside>
+
+    <!-- 3D 回放区：场景模块挂载到 #viewport -->
+    <section class="stage card" aria-label="3D 演示">
+      <div class="viewport" id="viewport"></div>
+      <div class="stage-badge" id="stageBadge">占位预览 · 3D 模型接入后自动替换</div>
+      <div class="stage-phase" id="stagePhase"></div>
+      <!-- 选中常见错误时：当前显示的是错误还是正确动作（点击切换） -->
+      <div class="stage-actions" id="stageActions" hidden>
+        <button class="stage-mode" id="stageMode"></button>
+        <button class="stage-exit" id="stageExit" title="退出常见错误，回到标准动作">返回标准示范</button>
+      </div>
+      <!-- 图例（选中常见错误、且该错误画了正确路线时显示） -->
+      <span class="err-demo-legend" id="errDemoLegend" hidden><i></i>绿色线 = 正确的手部路线</span>
+    </section>
+
+    <!-- 播放控制条 -->
+    <section class="playbar card" aria-label="播放控制">
+      <div class="transport">
+        <button class="icon-btn" id="btnPrev" title="上一帧 (←)" aria-label="上一帧">⏮</button>
+        <button class="play-btn" id="btnPlay" title="播放/暂停 (空格)" aria-label="播放/暂停">❚❚</button>
+        <button class="icon-btn" id="btnNext" title="下一帧 (→)" aria-label="下一帧">⏭</button>
+      </div>
+      <div class="pb-time"><b id="timeNow">0.00</b><span class="muted"> / <span id="timeTotal">0.00</span> 秒</span></div>
+      <div class="scrubber-wrap">
+        <div class="scrub-marks" id="scrubMarks"></div>
+        <input type="range" id="scrubber" min="0" max="1000" value="0" step="1" aria-label="时间轴">
+      </div>
+      <div class="pb-frame muted">第 <span id="frameNow">0</span> / <span id="frameTotal">0</span> 帧</div>
+      <div class="speeds" id="speeds"></div>
+    </section>
+
+    <!-- 错误讲解（选中左侧某个错误时显示） -->
+    <section class="explain card" id="errExplain" aria-label="错误讲解" hidden>
+      <div class="explain-head"><div class="explain-title" id="errExplainHead"></div><button class="stage-exit" id="explainExit">返回标准示范</button></div>
+      <!-- 错误 / 正确切换 + 关键数值（js/ui/errors.js）；3D 演示不可用时隐藏 -->
+      <div class="err-demo" id="errDemo" hidden>
+        <div class="err-demo-toggle" role="group" aria-label="切换错误 / 正确动作">
+          <button data-mode="error" aria-pressed="true">错误动作</button>
+          <button data-mode="correct" aria-pressed="false">正确动作</button>
+        </div>
+        <div class="err-demo-metric" id="errDemoMetric"></div>
+        <div class="err-demo-foot">
+          <button class="err-demo-jump" id="errDemoJump" title="跳到最能看出问题的那一帧">跳到关键帧</button>
+        </div>
+      </div>
+      <div id="errExplainBody"></div>
+    </section>
+
+    <!-- 控制栏 -->
+    <aside class="sidebar card" aria-label="控制">
+      <div class="side-row">
+        <span class="eyebrow">3D 演示</span>
+        <div class="chips" id="displayChips"></div>
+      </div>
+      <h1 class="title"><span id="titleEn">Freestyle</span><small id="titleZh">自由泳</small></h1>
+      <div class="segmented" id="viewTabs" role="tablist" aria-label="视角"></div>
+      <p class="hint">在"自由"视角中拖动画面旋转，滚轮缩放。</p>
+
+      <div class="side-row phases-head">
+        <span class="muted">关键动作 · 点击定格</span>
+        <button class="pill" id="btnLoop" aria-pressed="false">循环当前动作</button>
+      </div>
+      <div class="phase-grid" id="phaseGrid"></div>
+    </aside>
+
+  </main>
+</div>
+
+<!-- 核心 -->
+<script src="js/core/swimcoach.js"></script>
+<script src="js/core/player.js"></script>
+<script src="js/data/strokes.js"></script>
+<script src="js/data/errors.js"></script>
+<!-- 占位场景（3D 未就绪时使用） -->
+<script src="js/scene/placeholder-scene.js"></script>
+<!-- UI -->
+<script src="js/ui/controls.js"></script>
+<script src="js/ui/phases.js"></script>
+<script src="js/ui/errors.js"></script>
+<script src="js/ui/layout.js"></script>
+<script src="js/ui/settings.js"></script>
+<script src="js/app.js"></script>
+<!-- 3D 模块（由 3D 讨论串维护，见 INTERFACE.md）；文件不存在时页面使用占位场景 -->
+<script src="js/scene3d/freestyle.js" onerror="console.info('[SwimCoach] 3D 模块尚未就绪，使用占位场景')"></script>
+<!-- 常见错误的 3D 错误动作（叠加在正确动作之上，见 INTERFACE.md） -->
+<script src="js/scene3d/freestyle-errors.js"></script>
+<!-- 划手节奏：前交叉 / 中交叉 / 后交叉（叠加在正确动作之上，只在标准演示时显示） -->
+<script src="js/scene3d/freestyle-timing.js"></script>
+<script src="js/ui/timing.js"></script>
+</body>
+</html>

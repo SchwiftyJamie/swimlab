@@ -1,0 +1,71 @@
+/* 设置面板 + 亮色主题（暗黑模式为默认）。主题由 <html data-theme="light|dark"> 控制。 */
+
+/* ---------- 设置按钮和面板 ---------- */
+.topbar { position: relative; }
+.settings-btn {
+  margin-left: auto; flex: none; width: 36px; height: 36px; border-radius: 10px;
+  background: none; border: 1px solid transparent; color: var(--text-2); cursor: pointer;
+  display: grid; place-items: center;
+}
+.settings-btn:hover, .settings-btn[aria-expanded="true"] { background: var(--card-2); border-color: var(--line-2); color: var(--text); }
+.settings-btn svg { width: 19px; height: 19px; }
+.settings-panel {
+  position: absolute; right: 24px; top: calc(100% + 6px); z-index: 20; width: 280px;
+  background: var(--card); border: 1px solid var(--line-2); border-radius: var(--radius);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .35); padding: 14px 16px;
+}
+.settings-panel[hidden] { display: none; }
+.settings-panel h2 { margin: 0 0 10px; font-size: 15px; }
+.settings-section { font-size: 12px; color: var(--text-3); margin: 4px 0 6px; letter-spacing: .5px; }
+.settings-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.settings-row label { cursor: pointer; }
+.settings-row small { display: block; color: var(--text-3); font-size: 12px; }
+.theme-seg { display: grid; grid-template-columns: 1fr 1fr; background: var(--bg-2); border: 1px solid var(--line); border-radius: 10px; padding: 3px; gap: 2px; }
+.theme-seg button { background: none; border: 0; border-radius: 7px; padding: 6px 12px; font-size: 13px; color: var(--text-2); cursor: pointer; white-space: nowrap; }
+.theme-seg button:hover { color: var(--text); }
+.theme-seg button[aria-checked="true"] { background: var(--card-2); color: var(--text); font-weight: 600; box-shadow: inset 0 0 0 1px var(--line-2); }
+@media (max-width: 860px) {
+  .settings-panel { right: 12px; width: min(280px, calc(100vw - 24px)); }
+  .settings-btn { width: 32px; height: 32px; }
+}
+
+/* ---------- 亮色主题 ---------- */
+:root[data-theme="light"] {
+  --bg: #eef2f6;
+  --bg-2: #f4f7fa;
+  --card: #ffffff;
+  --card-2: #e8eef4;
+  --line: #dbe3eb;
+  --line-2: #c3cfdb;
+  --text: #15202b;
+  --text-2: #4a5c6d;
+  --text-3: #6f8293;
+  --accent: #0d8f9b;
+  --accent-ink: #ffffff;
+  --good: #16884a;
+  --bad: #c93c3c;
+  color-scheme: light;
+}
+:root[data-theme="light"] body { background: radial-gradient(1200px 600px at 20% -10%, #ffffff 0%, var(--bg) 60%); }
+:root[data-theme="light"] .brand-dot { box-shadow: 0 0 8px rgba(13, 143, 155, .5); }
+:root[data-theme="light"] .phase-btn[aria-current="true"] { background: #e2f5f6; }
+:root[data-theme="light"] .err-group-root .err-btn { border-color: #e0c3b3; }
+:root[data-theme="light"] .err-item.is-selected { background: #fdeeee; }
+:root[data-theme="light"] .err-item.is-cause,
+:root[data-theme="light"] .err-item.is-effect { border-color: #d6a84a; }
+:root[data-theme="light"] .rel-k.cause,
+:root[data-theme="light"] .rel-k.effect,
+:root[data-theme="light"] .explain-box.cause h3 { color: #a86f06; }
+:root[data-theme="light"] .err-demo-toggle button[data-mode="error"][aria-pressed="true"] { background: #fbe3e3; color: #a12c2c; box-shadow: inset 0 0 0 1px #e9b3b3; }
+:root[data-theme="light"] .err-demo-toggle button[data-mode="correct"][aria-pressed="true"] { background: #def3e7; color: #156b3c; box-shadow: inset 0 0 0 1px #a8d8bb; }
+:root[data-theme="light"] .explain-box.fix { border-color: #a8d8bb; background: #eef9f2; }
+:root[data-theme="light"] .settings-panel { box-shadow: 0 12px 32px rgba(20, 40, 60, .15); }
+:root[data-theme="light"] input[type=range]::-webkit-slider-thumb { border-color: var(--card); }
+
+/* 3D 画面上的浮层始终在深色画面上，保持浅色文字 */
+:root[data-theme="light"] .stage-phase,
+:root[data-theme="light"] .stage-badge { color: #e8eef4; }
+:root[data-theme="light"] .stage .stage-exit { color: #7ee3ea; border-color: #7ee3ea; }
+:root[data-theme="light"] .stage .stage-exit:hover { background: #7ee3ea; color: #072027; }
+:root[data-theme="light"] .explain-head .stage-exit { background: var(--card); }
+:root[data-theme="light"] .explain-head .stage-exit:hover { background: var(--accent); color: var(--accent-ink); }
