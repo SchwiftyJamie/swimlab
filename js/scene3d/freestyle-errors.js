@@ -99,9 +99,14 @@
   //     shoulders (waist twists), the waist folds and the hips push up at each roll, and while breathing the
   //     head over-turns until the face points back toward the feet
   E['twist-rotation'] = {
-    focus: 0.56,
+    focus: 0.49,
     shoulderBackLimit: { left: -0.34, right: 0 },  // small roll to the non-breathing side lets that recovering arm swing behind the shoulder line (mild 别肩)
+    // combined with rotating too early: the roll toward the breath (and the breath) starts together with the
+    // breathing-side arm's catch, ~0.07 cycle early; the arms keep their normal timing
     pose: function (P, p, H) {
+      var base0 = window.SwimCoach3D && window.SwimCoach3D.poseAt;
+      p = (p + 0.07) % 1;
+      if (base0) { var B = base0(p); P.hipRoll = B.hipRoll; P.torsoRoll = B.torsoRoll; P.breath = B.breath; P.headRel = B.headRel; }
       // asymmetric: roll toward the non-breathing side is small; on the breathing side (roll < 0) the swimmer
       // twists: shoulders over-turn, hips lag behind, waist folds and hips push up
       var base = window.SwimCoach3D && window.SwimCoach3D.poseAt;
@@ -118,8 +123,8 @@
       // power comes from the hips: when rolling to breathe the hips are thrown out to the side (and a little up);
       // the body bends into a sideways V with the hips at the apex: upper body and legs both leave the long axis
       var k = smooth(Math.max(0, -roll0) / 0.75);
-      P.pitch -= 0.05 * k;                                         // legs sink a little (head stays at its height)
-      P.bob += 0.005 * k;
+      P.pitch -= 0.07 + 0.05 * k;                                  // legs sink the whole stroke, more when twisting to breathe
+      P.bob += -0.05 + 0.005 * k;                                  // keep the head at its normal height
       var yaw = -0.21 * k, abd = -0.42 * k;                         // upper body angled one way, legs swung back the other way
       P.yaw = (P.yaw || 0) + yaw;
       P.shiftZ = (P.shiftZ || 0) - 0.19 * k;                       // hips out to the side away from the breath
@@ -139,7 +144,7 @@
       ok: function (v) { return v < 15; },
       measure: function (sample) {
         return maxOf(range(30, function (u) {
-          var J = sample(0.48 + 0.2 * u).joints, f = v3(J.face, J.head);
+          var J = sample(0.41 + 0.2 * u).joints, f = v3(J.face, J.head);
           return Math.asin(-f[0] / Math.hypot(f[0], f[1], f[2])) * 180 / Math.PI;
         }));
       }
@@ -168,13 +173,31 @@
     }
   };
 
-  // 5. 腿下沉 / 下半身沉 — body slopes down from head to feet; knee-driven "bicycle" kick that pauses while breathing
+  // 5. 腿下沉 / 下半身沉 — body slopes down from head to feet; reduced body roll, knee-driven "bicycle" kick that
+  //    pauses while breathing, plus a very early, mild head-lift during the breath (these habits usually appear together)
   E['sinking-legs'] = {
-    focus: 0.62,
+    focus: 0.36,
+    // with reduced body roll the recovering arm clears the water by levering slightly back past the shoulder line
+    shoulderBackLimit: -0.7,
     pose: function (P, p, H) {
+      var rk = 0.45;                              // reduced body roll (peak ≈ 21° instead of 46°)
+      P.hipRoll *= rk; P.torsoRoll *= rk;
       P.pitch -= 0.30;                            // ≈ 17° extra tilt about the hips…
       P.bob -= 0.22;                              // …and the whole body drops so the head stays at about the same height
-      var pause = 1 - 0.7 * H.bump(p, 0.60, 0.14);
+      var b = H.bump(p, 0.36, 0.15);              // breathe very early: ≈ 0.20 cycle early (peaks mid-pull instead of exit)
+      P.breath = b;
+      P.torsoPitch = -0.07 - 0.04 * b;            // subtle swayback (塌腰) so the chest and head sit higher over sunken hips
+      P.headPitch = -0.08 - 0.35 * b;             // mild head-lift during the early breath (≈ half of head-lift)
+      P.headRel = -0.85 * b - 0.25 * (P.hipRoll + P.torsoRoll) * (1 - b); // more neck turn to compensate for early, flat body
+      P.pitch -= 0.08 * b;                        // chest rises slightly as the head lifts while breathing
+      // keep both extending front hands in the water rather than floating up with the extra pitch and swayback
+      var keepIn = function (arm, q) {
+        var w = win(q, 0.0, 0.16, 0.08);
+        return { E: [arm.E[0], arm.E[1], arm.E[2] + 0.11 * w], F: [arm.F[0], arm.F[1], arm.F[2] + 0.34 * w], P: arm.P, wr: arm.wr, a: 0, el: 0 };
+      };
+      P.right = keepIn(P.right, p);
+      P.left = keepIn(P.left, (p + 0.5) % 1);
+      var pause = 1 - 0.7 * H.bump(p, 0.40, 0.14);
       [['rightLeg', 0], ['leftLeg', Math.PI]].forEach(function (L) {
         var ph = TAU * 3 * p + L[1];
         var k = 0.5 - 0.5 * Math.sin(ph + 0.7);
@@ -272,21 +295,34 @@
       var keys = keysOnce('press-down', function (K) {
         // bent-arm entry: the arm never spears forward, it enters bent close to the head and keeps pressing down
         var K2 = withKeys(K, 0.93, 0.99, [
-          [0.95,  0.07,  0.20, -0.12,  -0.18,  0.82,  0.50,   0.2,  0.0,  1.0,  0.20]  // hand reaching down early, elbow bent
+          [0.95,  0.07,  0.21, -0.13,  -0.17,  0.88,  0.30,   0.2,  0.0,  1.0,  0.18]  // hand reaching down early, elbow bent
         ]);
         return withKeys(K2, 0.0, 0.28, [
           //  p     Eout   Efwd   Edown   Fout   Ffwd   Fdown   Pout  Pfwd  Pdown   wr
-          [0.00,  0.09,  0.23, -0.05,  -0.28,  0.78,  0.56,   0.1,  0.0,  1.0,  0.15], // enters with a bent arm (≈ 120°), close in front of the head
-          [0.04,  0.10,  0.28,  0.00,  -0.35,  0.78,  0.52,   0.0,  0.0,  1.0,  0.05], // arm not extended: elbow bends and flares out right after entry
+          [0.00,  0.09,  0.24, -0.06,  -0.27,  0.82,  0.44,   0.1,  0.0,  1.0,  0.12], // enters with a bent arm (≈ 120°), close in front of the head
+          [0.04,  0.10,  0.27,  0.00,  -0.36,  0.74,  0.56,   0.0,  0.0,  1.0,  0.05], // arm not extended: elbow bends and flares out right after entry
           [0.09,  0.125, 0.26,  0.05,  -0.55,  0.50,  0.67,   0.0, -0.1,  1.0,  0.00], // elbow out to the side, forearm angled in, pressing down
           [0.15,  0.13,  0.21,  0.10,  -0.55,  0.20,  0.81,   0.0, -0.3,  1.0,  0.00], // forearm pushing down and in toward the midline
-          [0.21,  0.115, 0.14,  0.15,  -0.40,  0.00,  0.92,   0.0, -0.6,  0.8,  0.00],
-          [0.27,  0.11,  0.06,  0.20,  -0.15, -0.15,  0.97,   0.0, -0.9,  0.4,  0.05]  // only now turns back
+          [0.18,  0.115, 0.19,  0.10,  -0.38,  0.05,  0.92,   0.0, -0.75, 0.5,  0.03],
+          [0.21,  0.10,  0.17,  0.11,  -0.22, -0.11,  0.96,   0.0, -1.00, 0.00, 0.06], // only now turns back: = correct pose at 0.30 (elbow stays bent), then rejoins the pull
+          [0.25,  0.12,  0.11,  0.14,  -0.29, -0.27,  0.92,   0.0, -1.00, 0.00, 0.05]  // (tangent only: = correct pose at ≈0.333)
         ]);
       }, H);
-      armsVariant(P, p, H, keys, 0.93, 0.25, 0.05);
+      // error keys on [0.93, 0.20]; after that the normal pull runs from its 0.27 pose, starting 0.07 ahead and
+      // easing back onto the normal timing by 0.45 (keeps the hand speed even from the press into the pull)
+      var base = window.SwimCoach3D && window.SwimCoach3D.poseAt;
+      var arm = function (cur, q) {
+        var err = mixArm(cur, armAt(keys, q, H), win(q, 0.93, 0.21, 0.07));
+        if (q > 0.18 && q < 0.62 && base) {
+          var pull = base(q + 0.09 * (1 - smooth((q - 0.21) / 0.41))).right;
+          return mixArm(err, pull, smooth((q - 0.18) / 0.06));   // cross-fade 0.18–0.24 so the hand doesn't kink at the switch
+        }
+        return err;
+      };
+      P.right = arm(P.right, p); P.left = arm(P.left, (p + 0.5) % 1);
       // the press lifts the chest/head and drops the legs; while breathing it props the head up
-      var L = (p + 0.5) % 1, press = Math.max(win(p, 0.06, 0.22, 0.06), win(L, 0.06, 0.22, 0.06));
+      // only the front (left) arm's press during the breath props the head up; ease in and out slowly
+      var L = (p + 0.5) % 1, press = win(L, 0.08, 0.18, 0.14);
       P.pitch -= 0.05 * press;
       P.headPitch = -0.08 - 0.22 * P.breath;
       return P;
@@ -308,15 +344,18 @@
     refTrail: ['right'],
     pose: function (P, p, H) {
       var keys = keysOnce('dropped-elbow', function (K) {
-        return withKeys(K, 0.18, 0.40, [
+        return withKeys(K, 0.14, 0.52, [
           //  p     Eout   Efwd   Edown   Fout   Ffwd   Fdown   Pout  Pfwd  Pdown   wr
-          [0.19,  0.03,  0.27,  0.10,   0.00,  0.93,  0.36,   0.0, -0.3,  1.0,  0.05], // arm presses down nearly straight
-          [0.26,  0.04,  0.12,  0.28,   0.00,  0.92,  0.40,   0.0, -0.4,  1.0,  0.00], // elbow drops toward the floor, forearm still pointing forward
+          [0.16,  0.043, 0.287, 0.017,  0.017, 0.89,  0.37,   0.0, -0.51, 0.88, 0.16], // = correct pose at 0.16: the catch starts normally
+          [0.21,  0.04,  0.21,  0.16,  -0.20,  0.84,  0.42,   0.0, -0.40, 1.0,  0.05], // elbow starts to sink below the forearm (forearm angled slightly in, so the elbow plane turns smoothly)
+          [0.26,  0.04,  0.12,  0.28,  -0.10,  0.92,  0.40,   0.0, -0.4,  1.0,  0.00], // elbow drops toward the floor, forearm still pointing forward
           [0.32,  0.06, -0.02,  0.30,  -0.05,  0.78,  0.62,   0.0, -0.6,  0.8,  0.00], // elbow leads back, hand slides
-          [0.38,  0.09, -0.12,  0.24,  -0.15,  0.30,  0.95,   0.0, -1.0,  0.3,  0.00]  // forearm only gets vertical when the pull is half over
+          [0.38,  0.09, -0.12,  0.24,  -0.15,  0.30,  0.95,   0.0, -1.0,  0.3,  0.00], // forearm only gets vertical when the pull is half over
+          [0.44,  0.10, -0.20,  0.17,  -0.18, -0.45,  0.82,   0.0, -1.0, -0.15, 0.00], // hand hurries to catch up
+          [0.50,  0.10, -0.26,  0.10,  -0.02, -0.93,  0.32,   0.25, -0.73, -0.57, -0.02] // = correct pose at 0.50: rejoins the push
         ]);
       }, H);
-      return armsVariant(P, p, H, keys, 0.18, 0.38, 0.06);
+      return armsVariant(P, p, H, keys, 0.15, 0.50, 0.06);
     },
     metric: {
       label: '抱水完成时前臂与竖直方向的夹角', unit: '°', std: '标准 ≤ 20°（前臂早早立起来朝后）',

@@ -11,13 +11,13 @@
   var SCRIPT_SRC = (document.currentScript && document.currentScript.src) || '';
   var BASE = SCRIPT_SRC.replace(/[^\/]*$/, '');
 
-  var DURATION = 1.4;      // one full stroke cycle (right + left arm), seconds
-  var SPEED = 1.5;         // m/s, pool scroll speed (SPEED * DURATION = 2.1 m)
+  var FREE_DURATION = 1.4; // one full stroke cycle (right + left arm), seconds
+  var FREE_SPEED = 1.5;         // m/s, pool scroll speed (SPEED * DURATION = 2.1 m)
   var TILE = 0.35;         // floor tile / float spacing; 2.1 / 0.35 = 6 → seamless loop
   var TAU = Math.PI * 2;
 
   // ---------- phases (fraction of cycle, right arm) ----------
-  var PHASES = [
+  var FREE_PHASES = [
     { id: 'entry', f: 0.00 },
     { id: 'catch', f: 0.18 }, // start of the catch (EVF complete at 0.25)
     { id: 'pull', f: 0.34 },
@@ -83,7 +83,7 @@
   }
 
   // Full pose for cycle fraction p (right-arm phase). Angles in radians.
-  function poseAt(p) {
+  function freePoseAt(p) {
     var L = (p + 0.5) % 1;
     var arm = function (q) {
       var c = function (i) { return cyclic(ARM_KEYS, i, q); };
@@ -140,6 +140,17 @@
   // ---------- scene ----------
   function build(THREE, container, opts) {
     opts = opts || {};
+    // other strokes (e.g. breaststroke.js) reuse this scene with their own motion:
+    // { duration, speed, poseAt(p), phases:[{id,f}], distAt(p)? (0..1 of the cycle distance), waterY(x,z,p,dist)? }
+    var MO = opts.motion || null;
+    var DURATION = MO ? MO.duration : FREE_DURATION, SPEED = MO ? MO.speed : FREE_SPEED;
+    var poseAt = MO ? MO.poseAt : freePoseAt, PHASES = MO ? MO.phases : FREE_PHASES;
+    var CYC = SPEED * DURATION; // metres per cycle (must stay 2.1 so the pool loops seamlessly)
+    // distance travelled at cycle fraction q (q may be < 0 or > 1: whole cycles are added)
+    function distAt(q) {
+      var n = Math.floor(q), f = q - n;
+      return n * CYC + (MO && MO.distAt ? MO.distAt(f) : f) * CYC;
+    }
     var V3 = THREE.Vector3;
 
     var renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: !!opts.preserveDrawingBuffer });
@@ -371,22 +382,26 @@
       s.el = el;
       var a = Math.atan2(_d1.z, _d1.y); s.a = (a + TAU) % TAU;
     }
-    function applyLeg(G, s) {
-      G.hp.rotation.set(-s.hip, 0, s.abd || 0); // abd only set by error variants (legs swung sideways)
+    function applyLeg(G, s, side) {
+      // abd: legs swung sideways (error variants, breaststroke kick); rot: hip internal rotation (+ = knee turns in, foot swings out);
+      // twist: foot turned out about the shin axis (+ = toes out); both only set by breaststroke. side: -1 right, +1 left
+      G.hp.rotation.order = 'XZY'; // twist about the thigh first, then abduct, then flex
+      G.hp.rotation.set(-s.hip, -side * (s.rot || 0), s.abd || 0);
       G.kn.rotation.set(s.knee, 0, 0);
-      G.an.rotation.set(-s.ankle, 0, 0);
+      G.an.rotation.order = 'YXZ'; // flex the ankle first, then turn the foot about the shin
+      G.an.rotation.set(-s.ankle, side * (s.twist || 0), 0);
     }
     function applyPose(P) {
       root.position.set(P.shiftX || 0, P.bob, P.shiftZ || 0); // shiftX/shiftZ only set by error variants (hips pushed sideways)
       root.rotation.y = P.yaw || 0; // only error variants set yaw (body snaking)
       pitchG.rotation.x = P.pitch;
       rollG.rotation.y = P.hipRoll;
-      torso.rotation.y = P.torsoRoll;
+      torso.rotation.set(P.torsoPitch || 0, P.torsoRoll, 0); // torsoPitch only set by breaststroke (chest lifts over the hips)
       neck.rotation.order = P.headOrder || 'XYZ'; // error variants only: 'YXZ' nods the head about its own turned axis (look toward the feet)
       neck.rotation.set(P.headPitch !== undefined ? P.headPitch : -0.08, P.headRel, 0); // head stays in line with the spine: it rotates to breathe, never lifts (headPitch only set by error variants)
       _roll = P.hipRoll + P.torsoRoll;
       applyArm(R.arm, P.right, -1); applyArm(Lf.arm, P.left, 1);
-      applyLeg(R.leg, P.rightLeg); applyLeg(Lf.leg, P.leftLeg);
+      applyLeg(R.leg, P.rightLeg, -1); applyLeg(Lf.leg, P.leftLeg, 1);
       root.updateMatrixWorld(true);
     }
 
@@ -399,6 +414,10 @@
         applyPose(pose(i / NS));
         tab.right.push(R.arm.tip.getWorldPosition(new V3()));
         tab.left.push(Lf.arm.tip.getWorldPosition(new V3()));
+        if (variant && variant.legTrails) { // drills: right knee + toe paths (whip kick close-up)
+          (tab.rKnee = tab.rKnee || []).push(R.leg.kn.getWorldPosition(new V3()));
+          (tab.rToe = tab.rToe || []).push(R.leg.toe.getWorldPosition(new V3()));
+        }
       }
       return tab;
     }
@@ -419,10 +438,45 @@
       line.frustumCulled = false; line.renderOrder = 3;
       scene.add(line); return line;
     }
-    var trails = { right: makeTrail(0xffa040), left: makeTrail(0x40d8ff) };
-    var refTrails = { right: makeTrail(0x59ff8a), left: makeTrail(0x59ff8a) };
+    // hand path colours, the same everywhere: left hand blue, right hand green; an error variant's own paths orange
+    var stdTrails = { right: makeTrail(0x59ff8a), left: makeTrail(0x40d8ff) };
+    var errTrails = { right: makeTrail(0xffa040), left: makeTrail(0xffa040) };
+    var trails = stdTrails;
+    var refTrails = { right: makeTrail(0x59ff8a), left: makeTrail(0x40d8ff) };
     refTrails.right.material.opacity = refTrails.left.material.opacity = 1;
+    var legTrails = { rKnee: makeTrail(0xc89bff), rToe: makeTrail(0xffd27a) }; // drills only (variant.legTrails)
+    legTrails.rKnee.visible = legTrails.rToe.visible = false;
     var showTrails = opts.trails !== false;
+
+    // ---- drill props (分解练习, js/scene3d/freestyle-drills.js): kickboard held by both hands ----
+    var board = (function () {
+      var Lb = 0.46, Wb = 0.30, r = 0.11, sh = new THREE.Shape();
+      // outline in (x = forward, y = across); rounded front, square-ish back
+      sh.moveTo(-Lb / 2, -Wb / 2); sh.lineTo(Lb / 2 - r, -Wb / 2);
+      sh.quadraticCurveTo(Lb / 2, -Wb / 2, Lb / 2, -Wb / 2 + r); sh.lineTo(Lb / 2, Wb / 2 - r);
+      sh.quadraticCurveTo(Lb / 2, Wb / 2, Lb / 2 - r, Wb / 2); sh.lineTo(-Lb / 2 + 0.03, Wb / 2);
+      sh.quadraticCurveTo(-Lb / 2, Wb / 2, -Lb / 2, Wb / 2 - 0.03); sh.lineTo(-Lb / 2, -Wb / 2 + 0.03);
+      sh.quadraticCurveTo(-Lb / 2, -Wb / 2, -Lb / 2 + 0.03, -Wb / 2);
+      var g = new THREE.ExtrudeGeometry(sh, { depth: 0.035, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.008, bevelSegments: 2, curveSegments: 10 });
+      g.rotateX(-Math.PI / 2); g.translate(0, -0.0175, 0); // flat, centred on its thickness; shape y → world -z
+      var mat = new THREE.MeshStandardMaterial({ color: 0xffb21e, roughness: 0.55 });
+      var m = mesh(g, mat); m.visible = false; scene.add(m);
+      return m;
+    })();
+    var _hm = new V3();
+    function placeProps() {
+      var on = !!(variant && variant.prop === 'kickboard');
+      board.visible = on;
+      if (!on) return;
+      R.arm.tip.getWorldPosition(_hm); var lx = _hm.x, ly = _hm.y, lz = _hm.z;
+      Lf.arm.tip.getWorldPosition(_hm);
+      // hands rest on the back half of the board; the board floats with its top at the hands
+      board.position.set((lx + _hm.x) / 2 + 0.13, Math.min((ly + _hm.y) / 2 - 0.028, 0.0), (lz + _hm.z) / 2);
+    }
+    // pool scroll: drills swim slower (kick only). Keep speed * DURATION a multiple of 0.7 m (2 floats) so the loop is seamless
+    function drillSpeed() { return variant && variant.isDrill && variant.speed ? variant.speed : 0; }
+    function poolSpeed() { return drillSpeed() || SPEED; }
+    function poolDist(q) { var ds = drillSpeed(); return ds ? ds * DURATION * q : distAt(q); } // metres travelled at cycle fraction q
 
     // ---- state ----
     var curT = 0, curPose = poseAt(0);
@@ -434,10 +488,12 @@
       var p = curT / DURATION;
       curPose = pose(p);
       applyPose(curPose);
-      var dist = SPEED * curT;           // metres travelled in this cycle (0..2.1)
+      placeProps();
+      var dist = poolDist(p);            // metres travelled in this cycle (0..2.1 at race speed)
       // floor + marks + ropes scroll backward
       floorTex.offset.x = dist / TILE;
       marks.position.x = -dist;
+      marks.visible = !drillSpeed() || Math.abs(drillSpeed() * DURATION / 2.1 - Math.round(drillSpeed() * DURATION / 2.1)) < 1e-6; // T marks every 2.1 m only loop at race speed
       var shift = dist % (TILE * 2);
       ropes.forEach(function (pair) {
         var counts = [0, 0];
@@ -450,13 +506,14 @@
         }
         pair[0].instanceMatrix.needsUpdate = pair[1].instanceMatrix.needsUpdate = true;
       });
-      updateWater(p, dist);
+      updateWater(p, distAt(p)); // water waves keep the stroke's own rhythm
       updateTrails(p);
       requestRender();
     }
 
     // water surface height at swimmer-relative (x, z) for cycle fraction p
-    function waterY(x, z, p, dist) {
+    function waterY(x, z, p, dist) { return MO && MO.waterY ? MO.waterY(x, z, p, dist) : freeWaterY(x, z, p, dist); }
+    function freeWaterY(x, z, p, dist) {
       var ph = TAU * p, xw = x + dist; // world-water coordinates (static water, swimmer moves)
       var y = 0.018 * Math.sin(TAU * xw / 2.1 * 2 + ph * 1) +
               0.012 * Math.sin(TAU * (xw / 2.1 * 3 + z * 0.6) - ph * 2) +
@@ -479,11 +536,20 @@
     }
 
     function updateTrails(p) {
+      ['rKnee', 'rToe'].forEach(function (k) {
+        var on = !!(variant && variant.legTrails && handTable[k]);
+        legTrails[k].visible = showTrails && on;
+        if (on) fillTrail(legTrails[k], handTable[k], p);
+      });
+      var errOn = !!(variant && variant.pose && !variant.isTiming && !variant.isDrill); // stroke-timing variants and drills are correct technique
+      trails = errOn ? errTrails : stdTrails;
       ['right', 'left'].forEach(function (s) {
+        (errOn ? stdTrails : errTrails)[s].visible = false;
         var refOn = !!(variant && variant.refTrail && variant.refTrail.indexOf(s) >= 0);
         refTrails[s].visible = showTrails && refOn;
         if (refOn) fillTrail(refTrails[s], refTable[s], p);
-        trails[s].visible = showTrails;
+        var hide = !!(variant && variant.hideTrails && (variant.hideTrails === true || variant.hideTrails.indexOf(s) >= 0)); // drills: hands that only hold still
+        trails[s].visible = showTrails && !hide && !(refOn && variant.refOnly); // refOnly: correct demo of an error, its path drawn green
         fillTrail(trails[s], handTable[s], p);
       });
     }
@@ -493,7 +559,7 @@
         for (var k = 0; k < TRAIL_N; k++) {
           var back = (TRAIL_N - 1 - k) / (TRAIL_N - 1); // 1 cycle ago .. now
           var v = sampleTable(table, p - back);
-          arr[k * 3] = v.x - SPEED * DURATION * back; // path relative to still water
+          arr[k * 3] = v.x - (poolDist(p) - poolDist(p - back)); // path relative to still water
           arr[k * 3 + 1] = v.y + (root.position.y - (-0.17)) * 0;
           arr[k * 3 + 2] = v.z;
         }
@@ -504,7 +570,7 @@
     // ---- views ----
     var TARGET = new V3(-0.05, -0.22, 0);
     var orbit = { az: 0.9, el: 0.25, r: 4.2 };
-    var zoomK = { side: 1, under: 1, front: 1, top: 1 }; // per-view wheel zoom (dolly toward the look point)
+    var zoomK = { side: 1, under: 1, front: 1, top: 1, legs: 1 }; // per-view wheel zoom (dolly toward the look point)
     function viewSpec(name) {
       var s = baseViewSpec(name), k = zoomK[name];
       if (k && k !== 1) s.pos = s.look.clone().add(s.pos.clone().sub(s.look).multiplyScalar(k));
@@ -516,6 +582,7 @@
         case 'front': return { pos: new V3(2.2, -0.14, 0.0), look: new V3(0.1, -0.2, 0), up: new V3(0, 1, 0), fov: 44 }; // just under the surface
         case 'top': return { pos: new V3(-0.1, 3.9, 0.001), look: new V3(-0.1, -0.2, 0), up: new V3(0, 0, -1), fov: 38 };
         case 'free': return { pos: orbitPos(), look: TARGET.clone(), up: new V3(0, 1, 0), fov: 40 };
+        case 'legs': return { pos: new V3(-0.8, -0.2, 2.0), look: new V3(-0.8, -0.12, 0), up: new V3(0, 1, 0), fov: 36 }; // drills: side close-up of the legs, from the right
         default: return { pos: new V3(-0.05, 0.85, 3.3), look: new V3(-0.05, -0.2, 0), up: new V3(0, 1, 0), fov: 40 }; // side, from above the water
       }
     }
@@ -533,7 +600,7 @@
     }
     applyCam(camState);
     function setView(name) {
-      if (['side', 'under', 'front', 'top', 'free'].indexOf(name) < 0) name = 'side';
+      if (['side', 'under', 'front', 'top', 'free', 'legs'].indexOf(name) < 0) name = 'side';
       if (name === 'free' && view !== 'free') {
         // start the orbit from the current camera position
         var d = camera.position.clone().sub(TARGET);
@@ -629,7 +696,7 @@
       else if (underwater) { scene.background.copy(BG_WATER); scene.fog = fogWater; }
       else { scene.background.copy(BG_AIR); scene.fog = null; }
       ropes.forEach(function (pair) {
-        var hide = camera.position.z * pair.zs > 1.4;
+        var hide = camera.position.z * pair.zs > 1.4 || view === 'legs'; // leg close-up: no ropes behind the legs
         pair[0].visible = pair[1].visible = !hide;
       });
       renderer.render(scene, camera);
@@ -667,7 +734,7 @@
         hipRoll: deg(P.hipRoll),
         headYaw: deg(-(P.hipRoll + P.torsoRoll + P.headRel)),
         breathing: P.breath > 0.5,
-        speed: SPEED,
+        speed: poolSpeed(),
         arms: { left: armM(P.left, lh), right: armM(P.right, rh) },
         legs: { left: legM(P.leftLeg, lf), right: legM(P.rightLeg, rf) },
         top: {
@@ -680,7 +747,7 @@
                   rightKnee: rk.toArray(), leftKnee: lk.toArray(), rightToe: rf.toArray(), leftToe: lf.toArray(),
                   neck: nk.toArray(), head: hd.toArray(), face: fc.toArray() },
         goggles: goggleInfo(),
-        mouth: (function () { var v = worldOf(mouthMark); return { pos: v.toArray(), aboveWater: v.y - waterY(v.x, v.z, curT / DURATION, SPEED * curT) }; })(),
+        mouth: (function () { var v = worldOf(mouthMark); return { pos: v.toArray(), aboveWater: v.y - waterY(v.x, v.z, curT / DURATION, distAt(curT / DURATION)) }; })(),
         variant: variant ? variant.id || true : null
       };
     }
@@ -688,7 +755,7 @@
     // goggle lenses: world position of each lens and whether it is above the local water surface
     var lensObjs = face.children.filter(function (o) { return o.material === M.gogLens; });
     function goggleInfo() {
-      var p = curT / DURATION, dist = SPEED * curT;
+      var p = curT / DURATION, dist = distAt(p);
       return lensObjs.map(function (o) {
         var v = o.getWorldPosition(new V3()), w = waterY(v.x, v.z, p, dist);
         return { pos: v.toArray(), depth: -v.y, surfaceY: w, aboveWater: v.y - w };
@@ -697,7 +764,7 @@
 
     function setVariant(v) {
       variant = v || null;
-      handTable = variant ? buildHandTable() : refTable;
+      handTable = variant && variant.pose ? buildHandTable() : refTable;
       setTime(curT);
     }
 
@@ -737,7 +804,7 @@
   }
 
   var sceneDef = {
-    duration: DURATION,
+    duration: FREE_DURATION,
     create: function (containerEl, opts) {
       opts = opts || {};
       return loadThree(opts.model || DEFAULT_MODEL).then(function (THREE) { return build(THREE, containerEl, opts); });
@@ -746,7 +813,7 @@
 
   window.SwimCoach3D = window.SwimCoach3D || {};
   window.SwimCoach3D.freestyle = sceneDef;
-  window.SwimCoach3D.poseAt = poseAt;
+  window.SwimCoach3D.poseAt = freePoseAt;
   if (window.SwimCoach && typeof window.SwimCoach.registerScene === 'function') {
     window.SwimCoach.registerScene('freestyle', sceneDef);
   }

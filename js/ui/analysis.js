@@ -4,13 +4,13 @@
   var U = SC.util, get = U.get, fmt = U.fmt;
   function $(id) { return document.getElementById(id); }
   var C = {
-    left: '#338ced', right: '#e76624', s3: '#00a888', s4: '#d28e05',
+    left: '#338ced', right: '#2fbf63', s3: '#a77bf3', s4: '#d28e05',
     grid: '#1c2b39', axis: '#6d8193', text: '#9fb0c0', textHi: '#e8eef4', body: '#c9d4df',
     band: 'rgba(126,227,234,0.07)', play: '#7ee3ea', surface: '#0f1923'
   };
   var N = 140; // 曲线采样点数
 
-  /* 曲线系列：顺序固定，颜色跟随实体（左=蓝，右=橙） */
+  /* 曲线系列：顺序固定，颜色跟随实体（左=蓝，右=绿） */
   var SERIES = [
     { id: 'lElbow', name: '左肘角', path: 'arms.left.elbow', color: C.left, on: true },
     { id: 'rElbow', name: '右肘角', path: 'arms.right.elbow', color: C.right, on: true },

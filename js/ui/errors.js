@@ -31,6 +31,14 @@
       return rows;
     }
 
+    // 推荐练习（js/ui/drills.js 提供；点击跳到分解练习）
+    function drillsHtml(e) {
+      var ds = SC.drillsForError ? SC.drillsForError(e.id) : [];
+      if (!ds.length) return '';
+      return '<div class="explain-drills"><b>推荐练习</b>' + ds.map(function (d) {
+        return '<button class="drill-link" data-drill="' + esc(d.id) + '">' + esc(d.name) + ' →</button>';
+      }).join('') + '</div>';
+    }
     function list(items) { return '<ul>' + items.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul>'; }
     function renderExplain(e) {
       if (!e) { explain.hidden = true; $('errExplainHead').innerHTML = $('errExplainBody').innerHTML = ''; return; }
@@ -43,7 +51,11 @@
           '<div class="explain-box effect"><h3>后果</h3>' + list(e.effects || []) + '</div>' +
           '<div class="explain-box fix"><h3>正确做法</h3>' + list(e.fix || []) + '</div>' +
         '</div>' +
-        (e.watch ? '<p class="explain-watch"><b>怎么看演示</b>' + esc(e.watch) + '</p>' : '');
+        (e.watch ? '<p class="explain-watch"><b>怎么看演示</b>' + esc(e.watch) + '</p>' : '') +
+        drillsHtml(e);
+      $('errExplainBody').querySelectorAll('.drill-link[data-drill]').forEach(function (b) {
+        b.addEventListener('click', function () { if (SC.selectDrill) SC.selectDrill(b.dataset.drill); });
+      });
       explain.hidden = false;
     }
 
@@ -74,9 +86,19 @@
     }
     function applyVariant() {
       var s = scene(); if (!s || !s.setVariant) return;
-      var v = selected && mode === 'error' ? variants()[selected] : null;
+      var v = selected ? variants()[selected] : null;
+      if (mode !== 'error') v = null; // 正确示范 = 标准动作，轨迹颜色同标准示范（左蓝右绿）
       s.setVariant(v || null);
+      updateLegend(selected ? variants()[selected] : null);
       if (SC.player) SC.emit('time', SC.player.time); // 同步读数面板
+    }
+    function updateLegend(v) {
+      var lg = $('errDemoLegend'), sides = v && v.refTrail ? v.refTrail : [];
+      lg.hidden = !sides.length;
+      if (!sides.length) return;
+      var ok = $('errLegendOk'), r = sides.indexOf('right') >= 0, l = sides.indexOf('left') >= 0;
+      ok.querySelector('i.r').hidden = !r; ok.querySelector('i.l').hidden = !l;
+      $('errLegendErr').hidden = mode !== 'error';
     }
     function jumpToFocus() {
       var v = variants()[selected], s = scene();
@@ -104,7 +126,6 @@
     function showDemo(e) {
       if (!e || !canDemo(e.id)) { demo.hidden = stageActions.hidden = true; return; }
       var v = variants()[e.id];
-      $('errDemoLegend').hidden = !(v.refTrail && v.refTrail.length);
       demo.hidden = stageActions.hidden = false;
       setMode('error');
       jumpToFocus();
@@ -168,6 +189,10 @@
       if (e) showDemo(e); else { demo.hidden = stageActions.hidden = true; mode = 'error'; applyVariant(); }
       SC.emit('error-selected', id);
     }
+
+    // 给分解练习面板用：从练习跳到某个错误；选中练习前清掉当前错误
+    SC.selectError = function (id) { if (byId[id]) select(id); };
+    SC.clearError = function () { if (selected) select(null); };
 
     SC.on('stroke-changed', function (s) { render(s.id); });
     // 3D 场景晚于页面加载（或重新挂载）时，补上当前选中错误的演示

@@ -1,0 +1,72 @@
+/* 分解练习：左侧栏切换 + 练习列表 + 3D 区标签和"一镜一水"读数 */
+.err-list[hidden] { display: none; }
+
+.side-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; background: var(--bg-2); border: 1px solid var(--line); border-radius: 9px; padding: 2px; margin: 0 0 12px; }
+.side-tab { background: none; border: 0; border-radius: 7px; padding: 6px 4px; font-size: 13px; font-weight: 600; color: var(--text-3); cursor: pointer; white-space: nowrap; }
+.side-tab:hover { color: var(--text); }
+.side-tab[aria-selected="true"] { background: var(--card-2); color: var(--accent); box-shadow: inset 0 0 0 1px var(--line-2); }
+.side-tab[hidden] { display: none; }
+
+.drill-item .err-btn { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.drill-3d { font-size: 10px; font-weight: 700; letter-spacing: .5px; color: var(--accent); border: 1px solid var(--accent); border-radius: 5px; padding: 0 4px; line-height: 15px; opacity: .85; }
+.drill-3d[hidden] { display: none; }
+.drill-item.is-selected { border-color: var(--accent); background: var(--card-2); }
+.drill-purpose { line-height: 1.5; color: var(--text-2); }
+.rel-k.fix { color: var(--good); }
+
+.drill-link { background: var(--card-2); border: 1px solid var(--line-2); border-radius: 6px; padding: 1px 8px; font-size: 12px; color: var(--text-2); cursor: pointer; line-height: 1.6; }
+.drill-link:hover { color: var(--accent); border-color: var(--accent); }
+.drill-links { display: flex; flex-wrap: wrap; gap: 6px; }
+.explain-box.drill-fixes h3 { color: var(--accent); }
+.explain-drills { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
+.explain-drills b { color: var(--text-3); font-size: 12px; font-weight: 600; margin-right: 2px; }
+.drill-soon { border-left-color: var(--line-2); }
+.drill-soon b { color: var(--text-3); }
+
+/* 3D 区：左上角练习名，右上角返回 */
+.drill-stage { position: absolute; left: 12px; right: 12px; top: 12px; display: flex; justify-content: space-between; align-items: center; gap: 6px; pointer-events: none; }
+.drill-stage[hidden] { display: none; }
+.drill-stage > * { pointer-events: auto; }
+.drill-tag { font-size: 12px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--accent); background: rgba(8, 16, 24, .85); color: var(--text-2); }
+.drill-tag b { color: var(--accent); }
+
+/* 一镜一水读数（单侧换气练习） */
+.drill-readout { position: absolute; right: 12px; top: 48px; min-width: 132px; padding: 8px 10px; border-radius: 10px; background: rgba(8, 16, 24, .82); border: 1px solid var(--line-2); font-size: 12px; color: #c9d6e2; display: flex; flex-direction: column; gap: 3px; pointer-events: none; }
+.drill-readout[hidden] { display: none; }
+.drill-readout .ro-head { font-weight: 700; color: #fff; margin-bottom: 2px; }
+.drill-readout .ro-row { display: flex; justify-content: space-between; gap: 12px; }
+.drill-readout b { font-weight: 700; font-variant-numeric: tabular-nums; }
+.drill-readout b.up { color: #ffd27a; }
+.drill-readout b.mid { color: #7fe0ff; }
+.drill-readout b.down { color: #7ef0a8; }
+
+:root[data-theme="light"] .drill-tag { background: rgba(255, 255, 255, .9); }
+:root[data-theme="light"] .drill-item.is-selected { background: #eaf6fa; border-color: var(--accent); }
+
+/* 练习里的错误示范：正确 / 错误切换 */
+.drill-demo { display: flex; flex-direction: column; gap: 8px; background: var(--bg-2); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 10px 12px; }
+.drill-demo-toggle { display: flex; flex-wrap: wrap; gap: 6px; }
+.drill-demo-toggle button { background: var(--card); border: 1px solid var(--line-2); border-radius: 8px; padding: 6px 12px; font-size: 13px; color: var(--text-2); cursor: pointer; }
+.drill-demo-toggle button:hover { color: var(--text); }
+.drill-demo-toggle button.ok[aria-pressed="true"] { background: #15362a; color: #a6f0c4; border-color: #2a6b4e; font-weight: 600; }
+.drill-demo-toggle button.bad[aria-pressed="true"] { background: #3a1c22; color: #ffb4b4; border-color: #6b2e36; font-weight: 600; }
+.drill-demo-gist { display: flex; flex-direction: column; gap: 4px; }
+.drill-demo-gist .m-gist { font-size: 13.5px; line-height: 1.5; color: var(--text-2); padding: 2px 8px; border-radius: 7px; border: 1px solid transparent; }
+.drill-demo-gist .m-gist b { font-weight: 700; margin-right: 8px; white-space: nowrap; }
+.drill-demo-gist .m-gist.bad b { color: var(--bad); }
+.drill-demo-gist .m-gist.good b { color: var(--good); }
+.drill-demo-gist .m-gist.on { color: var(--text); background: var(--card-2); border-color: var(--line-2); }
+.drill-demo-watch, .drill-demo-hint { font-size: 12.5px; color: var(--text-3); line-height: 1.5; padding: 0 8px; }
+.drill-stage.is-error .drill-tag { border-color: var(--bad); }
+.drill-stage.is-error .drill-tag b { color: #ffb4b4; }
+:root[data-theme="light"] .drill-demo-toggle button.ok[aria-pressed="true"] { background: #def3e7; color: #156b3c; border-color: #a8d8bb; }
+:root[data-theme="light"] .drill-demo-toggle button.bad[aria-pressed="true"] { background: #fbe3e3; color: #a12c2c; border-color: #e9b3b3; }
+:root[data-theme="light"] .drill-stage.is-error .drill-tag b { color: #a12c2c; }
+.drill-demo-toggle button.focus[aria-pressed="true"] { background: #16304a; color: #9fd8ff; border-color: #2c5f8a; font-weight: 600; }
+:root[data-theme="light"] .drill-demo-toggle button.focus[aria-pressed="true"] { background: #e3f1fb; color: #1d5f8f; border-color: #a9cfe9; }
+.drill-demo-note { font-size: 13.5px; line-height: 1.6; color: var(--text); padding: 0 8px; }
+.drill-legend { display: flex; gap: 14px; font-size: 12px; color: var(--text-2); padding: 0 8px; }
+.drill-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.drill-legend i { display: inline-block; width: 16px; height: 3px; border-radius: 2px; }
+.drill-legend i.knee { background: #c89bff; }
+.drill-legend i.toe { background: #ffd27a; }

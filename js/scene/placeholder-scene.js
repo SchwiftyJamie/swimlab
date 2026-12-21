@@ -5,7 +5,7 @@
   'use strict';
   var U = SC.util;
   var DEG = Math.PI / 180;
-  var COLORS = { left: '#338ced', right: '#e76624', body: '#c9d4df', clay: '#9aa7b4' };
+  var COLORS = { left: '#338ced', right: '#2fbf63', body: '#c9d4df', clay: '#9aa7b4' };
 
   /* ---------- 关键帧插值 ---------- */
   function keyed(keys, p) {

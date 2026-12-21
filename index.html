@@ -6,6 +6,7 @@
 <title>游泳动作拆解 · Swimming Coach</title>
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/timing.css">
+<link rel="stylesheet" href="css/drills.css">
 <link rel="stylesheet" href="css/theme.css">
 <script>try{if(localStorage.getItem('swimcoach.theme')==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}</script>
 </head>
@@ -34,9 +35,14 @@
   <main class="layout">
 
     <!-- 常见错误栏 -->
-    <aside class="errors card" aria-label="常见错误">
-      <div class="errors-head"><span class="eyebrow">常见错误</span></div>
+    <aside class="errors card" aria-label="常见错误和分解练习">
+      <div class="errors-head side-tabs" role="tablist">
+        <button class="side-tab" role="tab" data-tab="errors" aria-selected="true">常见错误</button>
+        <button class="side-tab" role="tab" data-tab="drills" aria-selected="false">分解练习</button>
+      </div>
       <div class="err-list" id="errorList"></div>
+      <!-- 分解练习（js/ui/drills.js） -->
+      <div class="err-list drill-list" id="drillList" hidden></div>
     </aside>
 
     <!-- 3D 回放区：场景模块挂载到 #viewport -->
@@ -50,7 +56,7 @@
         <button class="stage-exit" id="stageExit" title="退出常见错误，回到标准动作">返回标准示范</button>
       </div>
       <!-- 图例（选中常见错误、且该错误画了正确路线时显示） -->
-      <span class="err-demo-legend" id="errDemoLegend" hidden><i></i>绿色线 = 正确的手部路线</span>
+      <span class="err-demo-legend" id="errDemoLegend" hidden><span class="lg" id="errLegendOk"><i class="l"></i><i class="r"></i>正确的手部路线</span><span class="lg" id="errLegendErr"><i class="e"></i>错误的手部路线</span></span>
     </section>
 
     <!-- 播放控制条 -->
@@ -111,6 +117,7 @@
 <script src="js/core/player.js"></script>
 <script src="js/data/strokes.js"></script>
 <script src="js/data/errors.js"></script>
+<script src="js/data/drills.js"></script>
 <!-- 占位场景（3D 未就绪时使用） -->
 <script src="js/scene/placeholder-scene.js"></script>
 <!-- UI -->
@@ -123,9 +130,15 @@
 <!-- 3D 模块（由 3D 讨论串维护，见 INTERFACE.md）；文件不存在时页面使用占位场景 -->
 <script src="js/scene3d/freestyle.js" onerror="console.info('[SwimCoach] 3D 模块尚未就绪，使用占位场景')"></script>
 <!-- 常见错误的 3D 错误动作（叠加在正确动作之上，见 INTERFACE.md） -->
+<!-- 蛙泳：复用自由泳的 3D 场景，只提供自己的动作（须在 freestyle.js 之后） -->
+<script src="js/scene3d/breaststroke.js"></script>
 <script src="js/scene3d/freestyle-errors.js"></script>
 <!-- 划手节奏：前交叉 / 中交叉 / 后交叉（叠加在正确动作之上，只在标准演示时显示） -->
+<!-- 分解练习的 3D 动作（叠加在正确动作之上，见 INTERFACE.md） -->
+<script src="js/scene3d/freestyle-drills.js"></script>
 <script src="js/scene3d/freestyle-timing.js"></script>
 <script src="js/ui/timing.js"></script>
+<!-- 分解练习栏（左侧栏切换，3D 动作来自 freestyle-drills.js） -->
+<script src="js/ui/drills.js"></script>
 </body>
 </html>
