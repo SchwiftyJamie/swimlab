@@ -173,18 +173,31 @@
     }
   };
 
-  // 5. 腿下沉 / 下半身沉 — body slopes down from head to feet; reduced body roll, knee-driven "bicycle" kick that
-  //    pauses while breathing, plus a very early, mild head-lift during the breath (these habits usually appear together)
+  function frontTiming() {
+    var ft = window.SwimCoach3D && window.SwimCoach3D.freestyleTiming;
+    return (ft && ft.byId && ft.byId.front) || null;
+  }
+
+  // 5. 腿下沉 / 下半身沉 — front-quadrant (前交叉) timing, body slopes down from head to feet, subtle swayback,
+  //    reduced body roll, knee-driven "bicycle" kick that pauses while breathing, plus a very early head-lift breath
   E['sinking-legs'] = {
-    focus: 0.36,
+    focus: 0.624,                                 // front.timeOf(0.36): right arm mid-pull, left arm still extended in front
     // with reduced body roll the recovering arm clears the water by levering slightly back past the shoulder line
     shoulderBackLimit: -0.7,
     pose: function (P, p, H) {
-      var rk = 0.45;                              // reduced body roll (peak ≈ 21° instead of 46°)
+      var front = frontTiming();
+      if (front) P = front.pose(P, p, H);
+      var qr = front ? front.phaseOf(p) : p;
+      var ql = front ? front.phaseOf(p + 0.5) : (p + 0.5) % 1;
+      var breathT = front ? front.timeOf(0.36) : 0.36;
+      var breathW = front ? 0.10 : 0.15;
+      var pauseT = front ? front.timeOf(0.40) : 0.40;
+      var pauseW = front ? 0.10 : 0.14;
+      var rk = 0.604;                             // reduced body roll (peak ≈ 28° instead of 46°)
       P.hipRoll *= rk; P.torsoRoll *= rk;
       P.pitch -= 0.30;                            // ≈ 17° extra tilt about the hips…
       P.bob -= 0.22;                              // …and the whole body drops so the head stays at about the same height
-      var b = H.bump(p, 0.36, 0.15);              // breathe very early: ≈ 0.20 cycle early (peaks mid-pull instead of exit)
+      var b = H.bump(p, breathT, breathW);        // breathe very early: peaks mid-pull while the other arm stays extended
       P.breath = b;
       P.torsoPitch = -0.07 - 0.04 * b;            // subtle swayback (塌腰) so the chest and head sit higher over sunken hips
       P.headPitch = -0.08 - 0.35 * b;             // mild head-lift during the early breath (≈ half of head-lift)
@@ -193,11 +206,15 @@
       // keep both extending front hands in the water rather than floating up with the extra pitch and swayback
       var keepIn = function (arm, q) {
         var w = win(q, 0.0, 0.16, 0.08);
-        return { E: [arm.E[0], arm.E[1], arm.E[2] + 0.11 * w], F: [arm.F[0], arm.F[1], arm.F[2] + 0.34 * w], P: arm.P, wr: arm.wr, a: 0, el: 0 };
+        return {
+          E: [arm.E[0], arm.E[1], arm.E[2] + (0.11 + 0.06 * b) * w],
+          F: [arm.F[0], arm.F[1], arm.F[2] + (0.34 + 0.18 * b) * w],
+          P: arm.P, wr: arm.wr, a: 0, el: 0
+        };
       };
-      P.right = keepIn(P.right, p);
-      P.left = keepIn(P.left, (p + 0.5) % 1);
-      var pause = 1 - 0.7 * H.bump(p, 0.40, 0.14);
+      P.right = keepIn(P.right, qr);
+      P.left = keepIn(P.left, ql);
+      var pause = 1 - 0.7 * H.bump(p, pauseT, pauseW);
       [['rightLeg', 0], ['leftLeg', Math.PI]].forEach(function (L) {
         var ph = TAU * 3 * p + L[1];
         var k = 0.5 - 0.5 * Math.sin(ph + 0.7);
@@ -220,6 +237,19 @@
       }
     }
   };
+  // 正确示范同样用前交叉节奏（不带 timing.js 的 __scale，与错误动作保持同一周期方便对比）
+  var frontCorrect = null;
+  Object.defineProperty(E['sinking-legs'], 'correctVariant', {
+    enumerable: true,
+    get: function () {
+      var front = frontTiming();
+      if (!front) return null;
+      if (!frontCorrect || frontCorrect.pose !== front.pose) {
+        frontCorrect = { id: front.id, isTiming: true, pose: front.pose, timeOf: front.timeOf, phaseOf: front.phaseOf };
+      }
+      return frontCorrect;
+    }
+  });
 
   // 2. 手往前移时别肩 — same motion as 转体不足 (the shoulders stay flat, so the recovering upper arm is
   //    levered back past the line of the shoulders); the key number is how far the upper arm goes behind that line

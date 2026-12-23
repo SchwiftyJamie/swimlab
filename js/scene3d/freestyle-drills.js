@@ -50,29 +50,36 @@
   // error: the thigh relaxes at the moment of greatest knee bend (u 0.82). It stops pressing and drifts back up while the knee
   // straightens, so the shin and instep never snap down: the leg straightens by the knee moving up, and the kick stays shallow.
   // The next upbeat starts from that shallow straight position.
-  function relaxKick(u, bias, amp, sink, deep, R) {
+  function relaxKick(u, bias, amp, sink, deep, R, up, pin, dip) {
     u = ((u % 1) + 1) % 1;
     bias = bias === undefined ? 0.06 : bias; amp = amp === undefined ? 0.22 : amp; sink = sink || 0; deep = deep || 0;
     R = R || 0.82;                                     // moment of greatest knee bend: the thigh arrives there and relaxes right away (no pause)
+    pin = pin || 0;                                    // 0 = shin keeps its angle; 1 = shin angles up so the foot stays nearly flat in place
+    dip = dip || 0;                                    // optional downward shin/toe sweep while the knee lifts back up (u in [R, 1])
     var top = bias - amp;
     var thR = bias + amp * 0.43 + deep;                // how far the thigh gets down
-    var shinR = top;                                   // the shin hangs back at the top the whole first half of the downbeat
-    var low = 0.47 * thR + 0.53 * shinR + 0.01 + sink; // straight leg ends a little deeper than the foot was (sink): the knee comes up, the foot only swings down a little
+    var shinAt = function (th) {
+      if (!pin) return top;
+      var s = Math.sin(top) - pin * 0.71 * (Math.sin(th) - Math.sin(top)); // ≈ thigh / (shin + foot) length ratio
+      return Math.asin(Math.max(-0.98, Math.min(0.98, s)));
+    };
+    var shinR = shinAt(thR);
+    var low = up !== undefined ? top + up : 0.47 * thR + 0.53 * shinR + 0.01 + sink; // optional `up` decouples the upbeat lift from knee travel
     var th, shin;
     if (u < 0.5) {                                     // upbeat from the shallow straight position to the top
       th = shin = top + (low - top) * (0.5 + 0.5 * Math.cos(TAU * u));
-    } else if (u < R) {                                // thigh drives down at once while the shin stays up: the knee bends clearly from the start
+    } else if (u < R) {                                // thigh drives down at once while the shin stays up / angles back: knee bends clearly
       var w = (u - 0.5) / (R - 0.5);
       var e = 0.6 * Math.sin(Math.PI / 2 * w) + 0.4 * (0.5 - 0.5 * Math.cos(Math.PI * w)); // quick but not jerky start, eases into R
       th = top + (thR - top) * e;
-      shin = top;
-    } else {                                           // thigh relaxes back up onto the shin: knee straightens upward
-      var a = smooth((u - R) / (1 - R));
-      shin = shinR + (low - shinR) * a;
+      shin = shinAt(th);
+    } else {                                           // thigh relaxes back up onto the shin; optional dip lets the toes sweep down during the lift
+      var t = (u - R) / (1 - R), a = smooth(t);
+      shin = shinR + (low - shinR) * a + dip * Math.pow(Math.sin(Math.PI * t), 1.5);
       th = thR + (low - thR) * a;
     }
     var flex = Math.max(0, th - shin);
-    return { hip: th, knee: 0.04 + flex, ankle: 0.16 + 0.5 * flex };
+    return { hip: th, knee: 0.04 + flex, ankle: 0.16 + (pin ? 0.25 : 0.5) * flex };
   }
 
   // amp scales the thigh swing; bias = mean hip flexion (legs a little lower); kn = max extra knee bend
@@ -117,14 +124,14 @@
 
     // 抓板打腿的错误示范 3：膝盖最弯时大腿放松，膝盖往上走把腿伸直（腿部特写慢动作）
     'kickboard:relax': {
-      // thigh swings wider than the whip demo; the foot still swings down ~10 cm after the knee is most bent
-      id: 'kickboard:relax', kickBias: 0.11, kickAmp: 0.30, kickSink: 0.08, kickDeep: 0.12, kickR: 0.72, isDrill: true, isDrillError: true, prop: 'kickboard', hideTrails: true, legTrails: true, speed: 0.5, focus: 0.24,
+      // almost no straight-leg upbeat (kickUp = 0.03), ≈ 20 cm knee travel, ≈ 8 cm downward toe sweep during knee lift (≈ 13.3 cm total toe travel)
+      id: 'kickboard:relax', kickBias: 0.00, kickAmp: 0.04, kickSink: 0.00, kickDeep: 0.394, kickR: 0.72, kickUp: 0.03, kickPin: 0.95, kickDip: 0.157, isDrill: true, isDrillError: true, prop: 'kickboard', hideTrails: true, legTrails: true, speed: 0.5, focus: 0.24,
       phases: [{ id: 'up', name: '直腿上抬', f: 0 }, { id: 'thigh-down', name: '大腿先下压', f: 1 / 6 }, { id: 'relax', name: '膝盖最弯时放松', f: 0.24 }, { id: 'knee-up', name: '膝盖上抬伸直', f: 0.30 }],
       loop: [0, 1 / 3],
       pose: function (P, p, H) {
         P = DRILLS.kickboard.pose(P, p, H);
         var V = DRILLS['kickboard:relax'];
-        P.rightLeg = relaxKick(3 * p, V.kickBias, V.kickAmp, V.kickSink, V.kickDeep, V.kickR); P.leftLeg = relaxKick(3 * p + 0.5, V.kickBias, V.kickAmp, V.kickSink, V.kickDeep, V.kickR);
+        P.rightLeg = relaxKick(3 * p, V.kickBias, V.kickAmp, V.kickSink, V.kickDeep, V.kickR, V.kickUp, V.kickPin, V.kickDip); P.leftLeg = relaxKick(3 * p + 0.5, V.kickBias, V.kickAmp, V.kickSink, V.kickDeep, V.kickR, V.kickUp, V.kickPin, V.kickDip);
         return P;
       }
     },

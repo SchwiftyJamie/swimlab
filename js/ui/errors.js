@@ -72,7 +72,7 @@
       var out = {};
       try {
         s.setVariant(v); out.error = v.metric.measure(sample);
-        s.setVariant(null); out.correct = v.metric.measure(sample);
+        s.setVariant(v.correctVariant || null); out.correct = v.metric.measure(sample);
       } catch (err) { console.error('[SwimCoach] 错误演示测量失败', err); return null; }
       return (metricCache[id] = out);
     }
@@ -87,7 +87,7 @@
     function applyVariant() {
       var s = scene(); if (!s || !s.setVariant) return;
       var v = selected ? variants()[selected] : null;
-      if (mode !== 'error') v = null; // 正确示范 = 标准动作，轨迹颜色同标准示范（左蓝右绿）
+      if (mode !== 'error') v = (v && v.correctVariant) || null; // 正确示范 = 标准动作（下半身沉用前交叉），轨迹颜色同标准示范（左蓝右绿）
       s.setVariant(v || null);
       updateLegend(selected ? variants()[selected] : null);
       if (SC.player) SC.emit('time', SC.player.time); // 同步读数面板

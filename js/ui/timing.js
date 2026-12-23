@@ -53,7 +53,7 @@
     var set = s.setTime, gm = s.getMetrics, sv = s.setVariant;
     s.setTime = function (t) { return set.call(s, t * s.__timingScale); };
     if (gm) s.getMetrics = function (t) { return gm.call(s, t === undefined ? t : t * s.__timingScale); };
-    s.setVariant = function (v) { s.__timingScale = v && v.isTiming ? v.__scale : 1; return sv.call(s, v); };
+    s.setVariant = function (v) { s.__timingScale = v && v.isTiming && v.__scale ? v.__scale : 1; return sv.call(s, v); };
   }
   function setDuration(d) {
     var f = player.duration > 0 ? player.time / player.duration : 0;
