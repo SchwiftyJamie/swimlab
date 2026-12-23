@@ -57,7 +57,7 @@
         var card = document.createElement('div');
         card.className = 'err-item drill-item';
         card.dataset.id = d.id;
-        card.innerHTML = '<button class="err-btn" aria-expanded="false"><span>' + esc(d.name) + '</span><span class="drill-3d" hidden>3D</span></button>' +
+        card.innerHTML = '<button class="err-btn" aria-expanded="false"><span>' + esc(d.name) + '</span></button>' +
           '<div class="err-detail" hidden><div class="drill-purpose">' + esc(d.purpose) + '</div>' + fixesHtml(d) + '</div>';
         card.querySelector('.err-btn').addEventListener('click', function () { select(selected === d.id ? null : d.id); });
         sec.appendChild(card);
@@ -65,7 +65,6 @@
       box.appendChild(sec);
     });
     bindFixLinks(box);
-    mark3d();
   }
   function fixesHtml(d) {
     if (!d.fixes || !d.fixes.length) return '';
@@ -81,9 +80,6 @@
         if (SC.selectError) SC.selectError(b.dataset.err);
       });
     });
-  }
-  function mark3d() {
-    box.querySelectorAll('.drill-item').forEach(function (card) { card.querySelector('.drill-3d').hidden = !has3d(card.dataset.id); });
   }
 
   // ---------- explain card (shared with 常见错误) ----------
@@ -162,10 +158,11 @@
       card.querySelector('.err-detail').hidden = !on;
     });
   }
-  function focusTime(v) { return (v && v.focus ? v.focus : 0) * (scene() ? scene().duration : 0) * (SC.TIME_SCALE || 1); }
+  function cycleMult(v) { return v && v.cycleScale ? v.cycleScale : 1; }
+  function focusTime(v) { return (v && v.focus ? v.focus : 0) * (scene() ? scene().duration : 0) * (SC.TIME_SCALE || 1) * cycleMult(v); }
   function drillPhases(v) {
     var s = scene(); if (!s || !v || !v.phases) return null;
-    var D = s.duration * (SC.TIME_SCALE || 1);
+    var D = s.duration * (SC.TIME_SCALE || 1) * cycleMult(v);
     var n = v.phasesRepeat || 1, out = [];
     for (var k = 0; k < n; k++) v.phases.forEach(function (p) {
       var f = p.f + k / n;
@@ -185,7 +182,7 @@
     // after 划手节奏 has reset the cycle (its own setTimeout), set this drill's key moments and jump to the focus frame
     setTimeout(function () {
       if (!selected || selected !== (d && d.id) || variants()[demo ? demo.variant : d.id] !== v) return;
-      var base = s.duration * (SC.TIME_SCALE || 1);
+      var base = s.duration * (SC.TIME_SCALE || 1) * cycleMult(v);
       if (Math.abs(player.duration - base) > 1e-6) player.setDuration(base);
       var ph = drillPhases(v);
       if (ph) SC.emit('scene-ready', { scene: s, duration: base, phases: ph, placeholder: false, fromTiming: true, fromDrill: true });
@@ -274,7 +271,6 @@
   SC.on('stroke-changed', function (s) { render(s.id); });
   SC.on('scene-ready', function (info) {
     if (info && (info.fromTiming || info.fromDrill)) return;
-    mark3d();
     // 3D 场景晚于页面加载（或重新挂载）时，补上当前练习的动作
     if (selected) setTimeout(function () { if (selected) { SC.emit('error-selected', 'drill:' + selected); apply(); } }, 0);
   });

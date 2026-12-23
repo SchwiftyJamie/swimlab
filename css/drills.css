@@ -8,8 +8,6 @@
 .side-tab[hidden] { display: none; }
 
 .drill-item .err-btn { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.drill-3d { font-size: 10px; font-weight: 700; letter-spacing: .5px; color: var(--accent); border: 1px solid var(--accent); border-radius: 5px; padding: 0 4px; line-height: 15px; opacity: .85; }
-.drill-3d[hidden] { display: none; }
 .drill-item.is-selected { border-color: var(--accent); background: var(--card-2); }
 .drill-purpose { line-height: 1.5; color: var(--text-2); }
 .rel-k.fix { color: var(--good); }
